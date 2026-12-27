@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../data/app_failure.dart';
+import 'submit_form.dart';
 
-class AuthForm extends StatefulWidget {
+class AuthForm extends StatelessWidget {
   const AuthForm({
     super.key,
     required this.title,
@@ -19,34 +19,6 @@ class AuthForm extends StatefulWidget {
   final Widget footer;
 
   @override
-  State<AuthForm> createState() => _AuthFormState();
-}
-
-class _AuthFormState extends State<AuthForm> {
-  final _formKey = GlobalKey<FormState>();
-  bool _isSubmitting = false;
-  String? _error;
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _isSubmitting = true;
-      _error = null;
-    });
-    String? error;
-    try {
-      await widget.onSubmit();
-    } on AppFailure catch (e) {
-      error = e.message;
-    }
-    if (!mounted) return;
-    setState(() {
-      _isSubmitting = false;
-      _error = error;
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
@@ -54,40 +26,27 @@ class _AuthFormState extends State<AuthForm> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  Icon(
-                    Icons.local_shipping_outlined,
-                    size: 64,
-                    color: theme.colorScheme.primary,
-                  ),
-                  Text(
-                    widget.title,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                  ...widget.fields,
-                  if (_error != null)
-                    Text(
-                      _error!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  FilledButton(
-                    onPressed: _isSubmitting ? null : _submit,
-                    child: _isSubmitting
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(widget.submitLabel),
-                  ),
-                  widget.footer,
-                ],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                Icon(
+                  Icons.local_shipping_outlined,
+                  size: 64,
+                  color: theme.colorScheme.primary,
+                ),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineMedium,
+                ),
+                SubmitForm(
+                  fields: fields,
+                  submitLabel: submitLabel,
+                  onSubmit: onSubmit,
+                ),
+                footer,
+              ],
             ),
           ),
         ),

@@ -20,12 +20,10 @@ class ParcelRepository {
 
   Stream<List<Parcel>> watchAll() => _watch(_parcels);
 
-  Stream<List<StatusHistory>> watchHistory(String parcelId) => _parcels
-      .doc(parcelId)
-      .collection('history')
-      .orderBy('changedAt')
-      .snapshots()
-      .map(
+  Stream<List<StatusHistory>> watchHistory(String parcelId) =>
+      _snapshots(
+        _parcels.doc(parcelId).collection('history').orderBy('changedAt'),
+      ).map(
         (snapshot) => [
           for (final doc in snapshot.docs)
             StatusHistory.fromMap(doc.id, doc.data()),
@@ -120,11 +118,24 @@ class ParcelRepository {
       _firestore.collection('parcels');
 
   Stream<List<Parcel>> _watch(Query<Map<String, dynamic>> query) =>
-      query.snapshots().map(
+      _snapshots(query).map(
         (snapshot) => [
           for (final doc in snapshot.docs) Parcel.fromMap(doc.id, doc.data()),
         ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
       );
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _snapshots(
+    Query<Map<String, dynamic>> query,
+  ) => query.snapshots().handleError(
+    (Object e) => throw AppFailure(_messageFor((e as FirebaseException).code)),
+    test: (e) => e is FirebaseException,
+  );
+
+  String _messageFor(String code) => switch (code) {
+    'permission-denied' => 'Энэ үйлдлийг хийх эрхгүй байна',
+    'unavailable' => 'Интернэт холболтоо шалгана уу',
+    _ => 'Алдаа гарлаа ($code)',
+  };
 
   String _checkedTrackCode(String value) {
     final error = validateTrackCode(value);
@@ -192,11 +203,7 @@ class ParcelRepository {
     try {
       await _firestore.runTransaction(body);
     } on FirebaseException catch (e) {
-      throw AppFailure(switch (e.code) {
-        'permission-denied' => 'Энэ үйлдлийг хийх эрхгүй байна',
-        'unavailable' => 'Интернэт холболтоо шалгана уу',
-        _ => 'Алдаа гарлаа (${e.code})',
-      });
+      throw AppFailure(_messageFor(e.code));
     }
   }
 }

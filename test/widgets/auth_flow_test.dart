@@ -1,4 +1,5 @@
 import 'package:cargo/data/firebase/auth_repository.dart';
+import 'package:cargo/data/firebase/parcel_repository.dart';
 import 'package:cargo/app.dart';
 import 'package:cargo/provider/auth_provider.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -15,7 +16,12 @@ void main() {
     );
     addTearDown(auth.dispose);
     await auth.restore();
-    await tester.pumpWidget(CargoApp(auth: auth));
+    await tester.pumpWidget(
+      CargoApp(
+        auth: auth,
+        parcelRepository: ParcelRepository(firestore: firestore),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 

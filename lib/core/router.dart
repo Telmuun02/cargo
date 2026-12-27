@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import '../models/app_user.dart';
 import '../provider/auth_provider.dart';
 import '../screens/admin_home_screen.dart';
+import '../screens/admin_parcel_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/splash_screen.dart';
+import '../screens/parcel_form_screen.dart';
 import '../screens/user_home_screen.dart';
 
 abstract final class Routes {
@@ -14,6 +16,10 @@ abstract final class Routes {
   static const register = '/register';
   static const userHome = '/home';
   static const adminHome = '/admin';
+  static const addParcel = '$userHome/add';
+
+  static String editParcel(String id) => '$userHome/parcel/$id/edit';
+  static String adminParcel(String id) => '$adminHome/parcel/$id';
 }
 
 String? redirectFor({
@@ -57,10 +63,28 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
     GoRoute(
       path: Routes.userHome,
       builder: (context, state) => const UserHomeScreen(),
+      routes: [
+        GoRoute(
+          path: 'add',
+          builder: (context, state) => const ParcelFormScreen(),
+        ),
+        GoRoute(
+          path: 'parcel/:id/edit',
+          builder: (context, state) =>
+              ParcelFormScreen(parcelId: state.pathParameters['id']),
+        ),
+      ],
     ),
     GoRoute(
       path: Routes.adminHome,
       builder: (context, state) => const AdminHomeScreen(),
+      routes: [
+        GoRoute(
+          path: 'parcel/:id',
+          builder: (context, state) =>
+              AdminParcelScreen(parcelId: state.pathParameters['id']!),
+        ),
+      ],
     ),
   ],
 );
