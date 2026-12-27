@@ -23,7 +23,7 @@ class CargoApp extends StatefulWidget {
 }
 
 class _CargoAppState extends State<CargoApp> {
-  late final GoRouter _router = createRouter(widget.auth);
+  late final GoRouter _router = createRouter(auth: widget.auth);
 
   @override
   void dispose() {

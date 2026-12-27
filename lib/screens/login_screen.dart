@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../core/router.dart';
 import '../provider/auth_provider.dart';
 import '../core/validators.dart';
 import '../widgets/auth_form.dart';
@@ -49,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ],
       footer: TextButton(
-        onPressed: () => context.go(Routes.register),
+        onPressed: () => context.go('/register'),
         child: const Text('Шинээр бүртгүүлэх'),
       ),
     );

@@ -11,6 +11,7 @@ import '../data/firebase/parcel_repository.dart';
 import 'auth_provider.dart';
 
 class ParcelProvider extends ChangeNotifier {
+  // Нэвтрэлт өөрчлөгдөхийг сонсож эхэлнэ
   ParcelProvider(this._repository, this._auth) {
     _auth.addListener(_onAuthChanged);
     _onAuthChanged();
@@ -29,6 +30,7 @@ class ParcelProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
+  // Ачааг id-аар нь жагсаалтаас хайж олно. Олдохгүй бол null
   Parcel? findById(String id) {
     for (final parcel in _parcels) {
       if (parcel.id == id) return parcel;
@@ -36,9 +38,12 @@ class ParcelProvider extends ChangeNotifier {
     return null;
   }
 
+  // Нэг ачааны төлөвийн түүхийг шууд сонсоно
   Stream<List<StatusHistory>> watchHistory(String parcelId) =>
       _repository.watchHistory(parcelId);
 
+  // Ачааны жагсаалтыг ачаална. Админд бүх ачаа, хэрэглэгчид зөвхөн өөрийнх нь ирнэ
+  // Сан өөрчлөгдөх бүрд жагсаалт өөрөө шинэчлэгдэнэ
   void load() {
     _subscription?.cancel();
     _subscription = null;
@@ -68,6 +73,7 @@ class ParcelProvider extends ChangeNotifier {
     );
   }
 
+  // Нэвтэрсэн хэрэглэгчийн нэр дээр шинэ ачаа нэмнэ
   Future<void> add({required String trackCode, required String description}) =>
       _repository.add(
         owner: _user!,
@@ -75,6 +81,7 @@ class ParcelProvider extends ChangeNotifier {
         description: description,
       );
 
+  // Ачааны трак код, тайлбарыг засна
   Future<void> edit(
     Parcel parcel, {
     required String trackCode,
@@ -82,14 +89,18 @@ class ParcelProvider extends ChangeNotifier {
   }) =>
       _repository.edit(parcel, trackCode: trackCode, description: description);
 
+  // Ачааг устгана
   Future<void> delete(Parcel parcel) => _repository.delete(parcel);
 
+  // Админ ачааны жинг бүртгэнэ
   Future<void> setWeight(Parcel parcel, double weightKg) =>
       _repository.setWeight(parcel, weightKg);
 
+  // Админ ачааны төлөвийг урагшлуулна
   Future<void> changeStatus(Parcel parcel, ParcelStatus to) =>
       _repository.changeStatus(parcel, to);
 
+  // Серверээс хариу ирэхээс өмнө SQLite-д хадгалсан жагсаалтыг харуулна
   Future<void> _showCached(AppUser user) async {
     final cached = await _repository.cachedParcels(
       ownerId: user.isAdmin ? null : user.id,
@@ -100,12 +111,14 @@ class ParcelProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Нэвтэрсэн хүн солигдвол жагсаалтыг шинээр ачаална
   void _onAuthChanged() {
     if (_auth.user?.id == _user?.id) return;
     _user = _auth.user;
     load();
   }
 
+  // Хэрэггүй болоход сонсохоо зогсоож, санах ойг чөлөөлнө
   @override
   void dispose() {
     _auth.removeListener(_onAuthChanged);

@@ -10,6 +10,7 @@ class LocalDatabase {
 
   final Database _db;
 
+  // SQLite санг нээнэ. Анх удаа бол хүснэгтүүдийг үүсгэнэ
   static Future<LocalDatabase> open([String path = 'cargo.db']) async {
     final db = await openDatabase(
       path,
@@ -20,6 +21,7 @@ class LocalDatabase {
     return LocalDatabase._(db);
   }
 
+  // users, parcels, status_history хүснэгт үүсгэж, хооронд нь холбоно
   static Future<void> _createTables(Database db, int version) async {
     await db.execute('''
       CREATE TABLE users (
@@ -51,14 +53,17 @@ class LocalDatabase {
     ''');
   }
 
+  // Хэрэглэгчийг id-аар нь хайна
   Future<AppUser?> findUser(String id) async {
     final rows = await _db.query('users', where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : AppUser.fromMap(id, rows.single);
   }
 
+  // Хэрэглэгчийг хадгална, байвал шинэчилнэ
   Future<void> saveUser(AppUser user) =>
       _upsert(_db, 'users', user.id, user.toMap());
 
+  // Ачааг эзний нэр, утастай нь хамт уншина. ownerId өгвөл зөвхөн түүнийхийг
   Future<List<Parcel>> findParcels({String? ownerId}) async {
     final rows = await _db.rawQuery(
       '''
@@ -73,6 +78,7 @@ class LocalDatabase {
     return [for (final row in rows) Parcel.fromMap(row['id'] as String, row)];
   }
 
+  // Утсан дээрх ачааг серверийнхтэй ижил болгоно. Серверт байхгүйг нь устгана
   Future<void> replaceParcels(List<Parcel> parcels) =>
       _db.transaction((txn) async {
         final ids = {for (final parcel in parcels) parcel.id};
@@ -93,6 +99,7 @@ class LocalDatabase {
         }
       });
 
+  // Нэг ачааны төлөвийн түүхийг уншина
   Future<List<StatusHistory>> findHistory(String parcelId) async {
     final rows = await _db.query(
       'status_history',
@@ -106,6 +113,7 @@ class LocalDatabase {
     ];
   }
 
+  // Ачааны түүхийг серверээс ирснээр солино
   Future<void> replaceHistory(String parcelId, List<StatusHistory> history) =>
       _db.transaction((txn) async {
         final parcel = await txn.query(
@@ -125,13 +133,16 @@ class LocalDatabase {
         }
       });
 
+  // Гарах үед бүх өгөгдлийг устгана. Түүх нь ачаатайгаа хамт устна
   Future<void> clear() => _db.transaction((txn) async {
     await txn.delete('parcels');
     await txn.delete('users');
   });
 
+  // Санг хаана
   Future<void> close() => _db.close();
 
+  // Мөр байвал шинэчилнэ, байхгүй бол шинээр нэмнэ
   Future<void> _upsert(
     DatabaseExecutor db,
     String table,

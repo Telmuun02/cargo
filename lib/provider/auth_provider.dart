@@ -17,6 +17,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isRestoring => _isRestoring;
   String? get restoreError => _restoreError;
 
+  // Апп нээгдэхэд өмнө нэвтэрсэн хэрэглэгчийг сэргээнэ
   Future<void> restore() async {
     _isRestoring = true;
     _restoreError = null;
@@ -30,6 +31,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Шинэ хэрэглэгч бүртгэж, шууд нэвтрүүлнэ
   Future<void> register({
     required String name,
     required String phone,
@@ -43,11 +45,13 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Утас, нууц үгээр нэвтэрч, дэлгэцүүдэд мэдэгдэнэ
   Future<void> login({required String phone, required String password}) async {
     _user = await _repository.login(phone: phone.trim(), password: password);
     notifyListeners();
   }
 
+  // Системээс гарч, хэрэглэгчийг хоосолно
   Future<void> logout() async {
     await _repository.logout();
     _user = null;

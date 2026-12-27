@@ -17,8 +17,10 @@ class AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
+  // Firebase утас, нууц үгээр нэвтрүүлдэггүй тул утсыг имэйл хэлбэртэй болгоно
   static String emailFromPhone(String phone) => '$phone@cargo.app';
 
+  // Нэвтэрсэн хэвээр байгаа хэрэглэгчийг авна. Интернэтгүй бол SQLite-аас уншина
   Future<AppUser?> currentUser() => _guard(() async {
     final account = _auth.currentUser;
     if (account == null) return null;
@@ -33,6 +35,8 @@ class AuthRepository {
     }
   });
 
+  // Firebase-д бүртгэл үүсгэж, мэдээллийг нь users-д хадгална
+  // Мэдээлэл хадгалагдахгүй бол үүсгэсэн бүртгэлээ буцааж устгана
   Future<AppUser> register({
     required String name,
     required String phone,
@@ -54,6 +58,7 @@ class AuthRepository {
     return user;
   });
 
+  // Утас, нууц үгийг шалгаж нэвтрүүлээд, хэрэглэгчийн мэдээлэл, ролийг авна
   Future<AppUser> login({required String phone, required String password}) =>
       _guard(() async {
         final credential = await _auth.signInWithEmailAndPassword(
@@ -68,16 +73,20 @@ class AuthRepository {
         return profile;
       });
 
+  // Системээс гаргана
   Future<void> logout() => _guard(_signOut);
 
+  // Firebase-ээс гарч, утсан дээрх өгөгдлийг цэвэрлэнэ
   Future<void> _signOut() async {
     await _auth.signOut();
     await _local.clear();
   }
 
+  // Firestore-ийн users цуглуулга
   CollectionReference<Map<String, dynamic>> get _users =>
       _firestore.collection('users');
 
+  // Хэрэглэгчийн мэдээллийг Firestore-оос уншаад SQLite-д хуулж хадгална
   Future<AppUser?> _loadProfile(String uid) async {
     final doc = await _users.doc(uid).get();
     final data = doc.data();
@@ -87,6 +96,7 @@ class AuthRepository {
     return user;
   }
 
+  // Firebase-ийн алдааг барьж, ойлгомжтой мессеж болгоно
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
       return await action();
@@ -95,6 +105,7 @@ class AuthRepository {
     }
   }
 
+  // Алдааны кодыг монгол мессеж болгоно
   String _messageFor(String code) => switch (code) {
     'email-already-in-use' => 'Энэ утас бүртгэлтэй байна',
     'invalid-credential' ||

@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../models/parcel_status.dart';
-import '../core/router.dart';
 import '../provider/parcel_provider.dart';
 import '../core/parcel_queries.dart';
 import '../widgets/logout_button.dart';
@@ -71,7 +70,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 parcel: parcel,
                 showOwner: true,
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(Routes.adminParcel(parcel.id)),
+                onTap: () => context.push('/admin/parcel/${parcel.id}'),
               ),
             ),
           ),

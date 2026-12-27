@@ -17,14 +17,18 @@ class ParcelRepository {
   final LocalDatabase _local;
   final FirebaseFirestore _firestore;
 
+  // SQLite-д хадгалсан ачаануудыг авна
   Future<List<Parcel>> cachedParcels({String? ownerId}) =>
       _local.findParcels(ownerId: ownerId);
 
+  // Зөвхөн тухайн хэрэглэгчийн ачааг сонсоно
   Stream<List<Parcel>> watchMine(String ownerId) =>
       _watch(_parcels.where('ownerId', isEqualTo: ownerId), ownerId: ownerId);
 
+  // Бүх ачааг сонсоно, админд зориулсан
   Stream<List<Parcel>> watchAll() => _watch(_parcels);
 
+  // Ачааны төлөвийн түүхийг огноогоор нь эрэмбэлж сонсоно
   Stream<List<StatusHistory>> watchHistory(String parcelId) =>
       _snapshots(
         _parcels.doc(parcelId).collection('history').orderBy('changedAt'),
@@ -38,6 +42,7 @@ class ParcelRepository {
         return history;
       });
 
+  // Трак код давхардаагүй бол шинэ ачаа нэмнэ
   Future<void> add({
     required AppUser owner,
     required String trackCode,
@@ -59,6 +64,7 @@ class ParcelRepository {
     });
   }
 
+  // Ачааг засна. Трак код өөрчлөгдвөл хуучныг устгаад шинээр үүсгэнэ
   Future<void> edit(
     Parcel parcel, {
     required String trackCode,
@@ -89,11 +95,13 @@ class ParcelRepository {
     });
   }
 
+  // «Бүртгүүлсэн» төлөвтэй ачааг түүхтэй нь устгана
   Future<void> delete(Parcel parcel) => _transaction((tx) async {
     _ensureEditable(await _read(tx, parcel.id));
     _remove(tx, parcel.id);
   });
 
+  // Жинг хадгалахдаа үнийг хамт бодож хадгална
   Future<void> setWeight(Parcel parcel, double weightKg) async {
     final error = validateWeight('$weightKg');
     if (error != null) throw AppFailure(error);
@@ -109,6 +117,8 @@ class ParcelRepository {
     });
   }
 
+  // Төлөвийг солихдоо түүхийг нэг transaction-д хамт бичнэ
+  // Нэг нь амжилтгүй бол хоёулаа хадгалагдахгүй
   Future<void> changeStatus(Parcel parcel, ParcelStatus to) =>
       _transaction((tx) async {
         final current = await _read(tx, parcel.id);
@@ -122,9 +132,11 @@ class ParcelRepository {
         _writeHistory(tx, parcel.id, to, DateTime.now());
       });
 
+  // Firestore-ийн parcels цуглуулга
   CollectionReference<Map<String, dynamic>> get _parcels =>
       _firestore.collection('parcels');
 
+  // Серверээс ирсэн ачааг SQLite-д хуулна. Интернэтгүй бол SQLite-аас уншина
   Stream<List<Parcel>> _watch(
     Query<Map<String, dynamic>> query, {
     String? ownerId,
@@ -141,6 +153,7 @@ class ParcelRepository {
     return parcels;
   });
 
+  // Firestore-ийн өөрчлөлтийг сонсож, алдааг ойлгомжтой мессеж болгоно
   Stream<QuerySnapshot<Map<String, dynamic>>> _snapshots(
     Query<Map<String, dynamic>> query,
   ) => query
@@ -151,18 +164,21 @@ class ParcelRepository {
         test: (e) => e is FirebaseException,
       );
 
+  // Алдааны кодыг монгол мессеж болгоно
   String _messageFor(String code) => switch (code) {
     'permission-denied' => 'Энэ үйлдлийг хийх эрхгүй байна',
     'unavailable' => 'Интернэт холболтоо шалгана уу',
     _ => 'Алдаа гарлаа ($code)',
   };
 
+  // Трак кодыг шалгаад том үсгээр буцаана. Буруу бол алдаа өгнө
   String _checkedTrackCode(String value) {
     final error = validateTrackCode(value);
     if (error != null) throw AppFailure(error);
     return normalizeTrackCode(value);
   }
 
+  // Ачааны хамгийн сүүлийн төлөвийг серверээс уншина
   Future<Parcel> _read(Transaction tx, String id) async {
     final doc = await tx.get(_parcels.doc(id));
     final data = doc.data();
@@ -170,6 +186,8 @@ class ParcelRepository {
     return Parcel.fromMap(doc.id, data);
   }
 
+  // Трак код бүртгэлтэй эсэхийг шалгана. Бүртгэлтэй бол алдаа өгнө
+  // Бусдын ачааг унших эрхгүй тул permission-denied гэвэл мөн бүртгэлтэй гэж үзнэ
   Future<void> _ensureTrackCodeFree(Transaction tx, String code) async {
     const taken = AppFailure('Энэ трак код бүртгэлтэй байна');
     try {
@@ -181,6 +199,7 @@ class ParcelRepository {
     }
   }
 
+  // Ачааг засаж, устгаж болох төлөвт байгаа эсэхийг шалгана
   void _ensureEditable(Parcel parcel) {
     if (!canEditOrDelete(parcel.status)) {
       throw const AppFailure(
@@ -189,16 +208,19 @@ class ParcelRepository {
     }
   }
 
+  // Ачаа болон түүний анхны түүхийг хамт бичнэ
   void _create(Transaction tx, Parcel parcel) {
     tx.set(_parcels.doc(parcel.id), parcel.toMap());
     _writeHistory(tx, parcel.id, parcel.status, parcel.createdAt);
   }
 
+  // Ачаа болон түүний түүхийг хамт устгана
   void _remove(Transaction tx, String id) {
     tx.delete(_historyDoc(id, ParcelStatus.registered));
     tx.delete(_parcels.doc(id));
   }
 
+  // Төлөвт орсон огноог түүхэнд бичнэ
   void _writeHistory(
     Transaction tx,
     String parcelId,
@@ -214,11 +236,13 @@ class ParcelRepository {
     tx.set(_historyDoc(parcelId, status), history.toMap());
   }
 
+  // Түүхийн баримтын байрлал. Төлөв бүрд нэг л бичлэг байна
   DocumentReference<Map<String, dynamic>> _historyDoc(
     String parcelId,
     ParcelStatus status,
   ) => _parcels.doc(parcelId).collection('history').doc(status.name);
 
+  // Үйлдлүүдийг нэг transaction-д ажиллуулна: бүгд хадгалагдана, эсвэл аль нь ч үгүй
   Future<void> _transaction(Future<void> Function(Transaction tx) body) async {
     try {
       await _firestore.runTransaction(body);

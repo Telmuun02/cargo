@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../models/parcel.dart';
-import '../core/router.dart';
 import '../provider/parcel_provider.dart';
 import '../core/formatters.dart';
 import '../core/parcel_queries.dart';
@@ -41,7 +40,7 @@ class UserHomeScreen extends StatelessWidget {
         actions: const [LogoutButton()],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go(Routes.addParcel),
+        onPressed: () => context.push('/home/add'),
         icon: const Icon(Icons.add),
         label: const Text('Ачаа нэмэх'),
       ),
@@ -64,7 +63,7 @@ class UserHomeScreen extends StatelessWidget {
               emptyMessage: 'Ачаа бүртгүүлээгүй байна',
               itemBuilder: (parcel) => ParcelCard(
                 parcel: parcel,
-                onTap: () => context.go(Routes.userParcel(parcel.id)),
+                onTap: () => context.push('/home/parcel/${parcel.id}'),
                 trailing: canEditOrDelete(parcel.status)
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
@@ -73,7 +72,7 @@ class UserHomeScreen extends StatelessWidget {
                             tooltip: 'Засах',
                             icon: const Icon(Icons.edit_outlined),
                             onPressed: () =>
-                                context.go(Routes.editParcel(parcel.id)),
+                                context.push('/home/parcel/${parcel.id}/edit'),
                           ),
                           IconButton(
                             tooltip: 'Устгах',

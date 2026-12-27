@@ -1,3 +1,4 @@
+// Хэрэглэгчид харуулах монгол мессежтэй алдаа
 class AppFailure implements Exception {
   const AppFailure(this.message);
 
