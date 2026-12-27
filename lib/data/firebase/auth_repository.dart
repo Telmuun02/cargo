@@ -2,13 +2,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../app_failure.dart';
+import '../local/local_database.dart';
 import '../../models/app_user.dart';
 
 class AuthRepository {
-  AuthRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
-    : _auth = auth ?? FirebaseAuth.instance,
-      _firestore = firestore ?? FirebaseFirestore.instance;
+  AuthRepository({
+    required this._local,
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       _firestore = firestore ?? FirebaseFirestore.instance;
 
+  final LocalDatabase _local;
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
@@ -17,9 +22,15 @@ class AuthRepository {
   Future<AppUser?> currentUser() => _guard(() async {
     final account = _auth.currentUser;
     if (account == null) return null;
-    final profile = await _loadProfile(account.uid);
-    if (profile == null) await _auth.signOut();
-    return profile;
+    try {
+      final profile = await _loadProfile(account.uid);
+      if (profile == null) await _signOut();
+      return profile;
+    } on FirebaseException catch (e) {
+      final cached = await _local.findUser(account.uid);
+      if (e.code != 'unavailable' || cached == null) rethrow;
+      return cached;
+    }
   });
 
   Future<AppUser> register({
@@ -39,6 +50,7 @@ class AuthRepository {
       await account.delete();
       rethrow;
     }
+    await _local.saveUser(user);
     return user;
   });
 
@@ -50,13 +62,18 @@ class AuthRepository {
         );
         final profile = await _loadProfile(credential.user!.uid);
         if (profile == null) {
-          await _auth.signOut();
+          await _signOut();
           throw const AppFailure('Хэрэглэгчийн мэдээлэл олдсонгүй');
         }
         return profile;
       });
 
-  Future<void> logout() => _guard(_auth.signOut);
+  Future<void> logout() => _guard(_signOut);
+
+  Future<void> _signOut() async {
+    await _auth.signOut();
+    await _local.clear();
+  }
 
   CollectionReference<Map<String, dynamic>> get _users =>
       _firestore.collection('users');
@@ -64,7 +81,10 @@ class AuthRepository {
   Future<AppUser?> _loadProfile(String uid) async {
     final doc = await _users.doc(uid).get();
     final data = doc.data();
-    return data == null ? null : AppUser.fromMap(doc.id, data);
+    if (data == null) return null;
+    final user = AppUser.fromMap(doc.id, data);
+    await _local.saveUser(user);
+    return user;
   }
 
   Future<T> _guard<T>(Future<T> Function() action) async {

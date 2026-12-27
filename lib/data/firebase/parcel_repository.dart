@@ -4,31 +4,39 @@ import '../../core/pricing.dart';
 import '../../core/status_rules.dart';
 import '../../core/validators.dart';
 import '../app_failure.dart';
+import '../local/local_database.dart';
 import '../../models/app_user.dart';
 import '../../models/parcel.dart';
 import '../../models/parcel_status.dart';
 import '../../models/status_history.dart';
 
 class ParcelRepository {
-  ParcelRepository({FirebaseFirestore? firestore})
+  ParcelRepository({required this._local, FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
 
+  final LocalDatabase _local;
   final FirebaseFirestore _firestore;
 
+  Future<List<Parcel>> cachedParcels({String? ownerId}) =>
+      _local.findParcels(ownerId: ownerId);
+
   Stream<List<Parcel>> watchMine(String ownerId) =>
-      _watch(_parcels.where('ownerId', isEqualTo: ownerId));
+      _watch(_parcels.where('ownerId', isEqualTo: ownerId), ownerId: ownerId);
 
   Stream<List<Parcel>> watchAll() => _watch(_parcels);
 
   Stream<List<StatusHistory>> watchHistory(String parcelId) =>
       _snapshots(
         _parcels.doc(parcelId).collection('history').orderBy('changedAt'),
-      ).map(
-        (snapshot) => [
+      ).asyncMap((snapshot) async {
+        if (snapshot.metadata.isFromCache) return _local.findHistory(parcelId);
+        final history = [
           for (final doc in snapshot.docs)
             StatusHistory.fromMap(doc.id, doc.data()),
-        ],
-      );
+        ];
+        await _local.replaceHistory(parcelId, history);
+        return history;
+      });
 
   Future<void> add({
     required AppUser owner,
@@ -117,19 +125,31 @@ class ParcelRepository {
   CollectionReference<Map<String, dynamic>> get _parcels =>
       _firestore.collection('parcels');
 
-  Stream<List<Parcel>> _watch(Query<Map<String, dynamic>> query) =>
-      _snapshots(query).map(
-        (snapshot) => [
-          for (final doc in snapshot.docs) Parcel.fromMap(doc.id, doc.data()),
-        ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
-      );
+  Stream<List<Parcel>> _watch(
+    Query<Map<String, dynamic>> query, {
+    String? ownerId,
+  }) => _snapshots(query).asyncMap((snapshot) async {
+    if (snapshot.metadata.isFromCache) {
+      final cached = await _local.findParcels(ownerId: ownerId);
+      if (cached.isEmpty) throw AppFailure(_messageFor('unavailable'));
+      return cached;
+    }
+    final parcels = [
+      for (final doc in snapshot.docs) Parcel.fromMap(doc.id, doc.data()),
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    await _local.replaceParcels(parcels);
+    return parcels;
+  });
 
   Stream<QuerySnapshot<Map<String, dynamic>>> _snapshots(
     Query<Map<String, dynamic>> query,
-  ) => query.snapshots().handleError(
-    (Object e) => throw AppFailure(_messageFor((e as FirebaseException).code)),
-    test: (e) => e is FirebaseException,
-  );
+  ) => query
+      .snapshots(includeMetadataChanges: true)
+      .handleError(
+        (Object e) =>
+            throw AppFailure(_messageFor((e as FirebaseException).code)),
+        test: (e) => e is FirebaseException,
+      );
 
   String _messageFor(String code) => switch (code) {
     'permission-denied' => 'Энэ үйлдлийг хийх эрхгүй байна',

@@ -6,6 +6,7 @@ import '../data/app_failure.dart';
 import '../models/app_user.dart';
 import '../models/parcel.dart';
 import '../models/parcel_status.dart';
+import '../models/status_history.dart';
 import '../data/firebase/parcel_repository.dart';
 import 'auth_provider.dart';
 
@@ -35,6 +36,9 @@ class ParcelProvider extends ChangeNotifier {
     return null;
   }
 
+  Stream<List<StatusHistory>> watchHistory(String parcelId) =>
+      _repository.watchHistory(parcelId);
+
   void load() {
     _subscription?.cancel();
     _subscription = null;
@@ -45,6 +49,7 @@ class ParcelProvider extends ChangeNotifier {
     notifyListeners();
     if (user == null) return;
 
+    _showCached(user);
     final stream = user.isAdmin
         ? _repository.watchAll()
         : _repository.watchMine(user.id);
@@ -84,6 +89,16 @@ class ParcelProvider extends ChangeNotifier {
 
   Future<void> changeStatus(Parcel parcel, ParcelStatus to) =>
       _repository.changeStatus(parcel, to);
+
+  Future<void> _showCached(AppUser user) async {
+    final cached = await _repository.cachedParcels(
+      ownerId: user.isAdmin ? null : user.id,
+    );
+    if (user != _user || !_isLoading || cached.isEmpty) return;
+    _parcels = cached;
+    _isLoading = false;
+    notifyListeners();
+  }
 
   void _onAuthChanged() {
     if (_auth.user?.id == _user?.id) return;

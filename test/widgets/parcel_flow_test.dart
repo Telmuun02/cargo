@@ -1,3 +1,4 @@
+import 'package:cargo/data/local/local_database.dart';
 import 'package:cargo/models/app_user.dart';
 import 'package:cargo/models/parcel_status.dart';
 import 'package:cargo/data/firebase/auth_repository.dart';
@@ -9,16 +10,22 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../test_database.dart';
+
 void main() {
   const bat = AppUser(id: 'u1', name: 'Бат', phone: '99112233');
   const dorj = AppUser(id: 'u2', name: 'Дорж', phone: '88112233');
   late FakeFirebaseFirestore firestore;
   late ParcelRepository repository;
+  late LocalDatabase local;
 
-  setUp(() {
+  setUp(() async {
     firestore = FakeFirebaseFirestore();
-    repository = ParcelRepository(firestore: firestore);
+    local = await openTestDatabase();
+    repository = ParcelRepository(local: local, firestore: firestore);
   });
+
+  tearDown(() => local.close());
 
   Future<void> pumpApp(WidgetTester tester, {required String role}) async {
     tester.view.devicePixelRatio = 1;
@@ -30,6 +37,7 @@ void main() {
     });
     final auth = AuthProvider(
       AuthRepository(
+        local: local,
         auth: MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: bat.id)),
         firestore: firestore,
       ),
@@ -88,6 +96,12 @@ void main() {
     expect(find.byTooltip('Засах'), findsNothing);
     expect(find.byTooltip('Устгах'), findsNothing);
     expect(find.text('8,250₮'), findsOneWidget);
+
+    await tester.tap(find.text('ABCD1234'));
+    await tester.pumpAndSettle();
+    expect(find.text('2.5 кг'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+    expect(find.text('—'), findsNWidgets(3));
   });
 
   testWidgets('админ хайж, жин оруулж, төлөв урагшлуулна', (tester) async {

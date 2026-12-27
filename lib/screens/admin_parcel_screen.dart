@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import '../models/parcel.dart';
 import '../models/parcel_status.dart';
 import '../provider/parcel_provider.dart';
-import '../core/formatters.dart';
 import '../core/status_rules.dart';
 import '../widgets/feedback.dart';
+import '../widgets/parcel_details.dart';
 import '../widgets/weight_form.dart';
 
 class AdminParcelScreen extends StatelessWidget {
@@ -50,23 +50,11 @@ class AdminParcelScreen extends StatelessWidget {
     final blockedReason = next == null
         ? null
         : checkTransition(parcel.status, next, weightKg: parcel.weightKg);
-    final rows = {
-      'Тайлбар': parcel.description,
-      'Эзэн': parcel.ownerName,
-      'Утас': parcel.ownerPhone,
-      'Төлөв': parcel.status.label,
-      'Жин': formatWeight(parcel.weightKg),
-      'Үнэ': formatPrice(parcel.price),
-    };
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        for (final MapEntry(:key, :value) in rows.entries)
-          ListTile(title: Text(key), subtitle: Text(value)),
-        if (canSetWeight(parcel.status)) ...[
-          const Divider(),
-          WeightForm(parcel: parcel),
-        ],
+    return ParcelDetails(
+      parcel: parcel,
+      showOwner: true,
+      actions: [
+        if (canSetWeight(parcel.status)) WeightForm(parcel: parcel),
         if (next != null) ...[
           const SizedBox(height: 16),
           if (blockedReason != null)

@@ -64,6 +64,7 @@ class UserHomeScreen extends StatelessWidget {
               emptyMessage: 'Ачаа бүртгүүлээгүй байна',
               itemBuilder: (parcel) => ParcelCard(
                 parcel: parcel,
+                onTap: () => context.go(Routes.userParcel(parcel.id)),
                 trailing: canEditOrDelete(parcel.status)
                     ? Row(
                         mainAxisSize: MainAxisSize.min,

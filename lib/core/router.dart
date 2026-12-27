@@ -7,6 +7,7 @@ import '../screens/admin_parcel_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/splash_screen.dart';
+import '../screens/parcel_detail_screen.dart';
 import '../screens/parcel_form_screen.dart';
 import '../screens/user_home_screen.dart';
 
@@ -18,6 +19,7 @@ abstract final class Routes {
   static const adminHome = '/admin';
   static const addParcel = '$userHome/add';
 
+  static String userParcel(String id) => '$userHome/parcel/$id';
   static String editParcel(String id) => '$userHome/parcel/$id/edit';
   static String adminParcel(String id) => '$adminHome/parcel/$id';
 }
@@ -67,6 +69,11 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
         GoRoute(
           path: 'add',
           builder: (context, state) => const ParcelFormScreen(),
+        ),
+        GoRoute(
+          path: 'parcel/:id',
+          builder: (context, state) =>
+              ParcelDetailScreen(parcelId: state.pathParameters['id']!),
         ),
         GoRoute(
           path: 'parcel/:id/edit',

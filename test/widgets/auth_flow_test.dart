@@ -1,3 +1,4 @@
+import 'package:cargo/data/local/local_database.dart';
 import 'package:cargo/data/firebase/auth_repository.dart';
 import 'package:cargo/data/firebase/parcel_repository.dart';
 import 'package:cargo/app.dart';
@@ -7,25 +8,33 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../test_database.dart';
+
 void main() {
   late FakeFirebaseFirestore firestore;
+  late LocalDatabase local;
 
   Future<void> pumpApp(WidgetTester tester, MockFirebaseAuth account) async {
     final auth = AuthProvider(
-      AuthRepository(auth: account, firestore: firestore),
+      AuthRepository(local: local, auth: account, firestore: firestore),
     );
     addTearDown(auth.dispose);
     await auth.restore();
     await tester.pumpWidget(
       CargoApp(
         auth: auth,
-        parcelRepository: ParcelRepository(firestore: firestore),
+        parcelRepository: ParcelRepository(local: local, firestore: firestore),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  setUp(() => firestore = FakeFirebaseFirestore());
+  setUp(() async {
+    firestore = FakeFirebaseFirestore();
+    local = await openTestDatabase();
+  });
+
+  tearDown(() => local.close());
 
   testWidgets('буруу утгатай формыг илгээхгүй', (tester) async {
     await pumpApp(tester, MockFirebaseAuth());

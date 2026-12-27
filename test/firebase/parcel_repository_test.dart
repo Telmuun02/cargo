@@ -1,4 +1,5 @@
 import 'package:cargo/data/app_failure.dart';
+import 'package:cargo/data/local/local_database.dart';
 import 'package:cargo/models/app_user.dart';
 import 'package:cargo/models/parcel.dart';
 import 'package:cargo/models/parcel_status.dart';
@@ -6,14 +7,23 @@ import 'package:cargo/data/firebase/parcel_repository.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../test_database.dart';
+
 void main() {
   const bat = AppUser(id: 'u1', name: 'Бат', phone: '99112233');
   const dorj = AppUser(id: 'u2', name: 'Дорж', phone: '88112233');
   late ParcelRepository repository;
+  late LocalDatabase local;
 
-  setUp(() {
-    repository = ParcelRepository(firestore: FakeFirebaseFirestore());
+  setUp(() async {
+    local = await openTestDatabase();
+    repository = ParcelRepository(
+      local: local,
+      firestore: FakeFirebaseFirestore(),
+    );
   });
+
+  tearDown(() => local.close());
 
   Future<Parcel> add([String code = 'abcd1234', AppUser owner = bat]) async {
     await repository.add(owner: owner, trackCode: code, description: 'Гутал');
@@ -75,6 +85,14 @@ void main() {
     expect(saved.price, 8250);
     final history = await repository.watchHistory(parcel.id).first;
     expect(history.map((h) => h.status).toSet(), ParcelStatus.values.toSet());
+  });
+
+  test('серверээс ирсэн ачаа, түүх SQLite-д хадгалагдана', () async {
+    final parcel = await add();
+    await repository.watchHistory(parcel.id).first;
+    expect((await repository.cachedParcels()).single.id, 'ABCD1234');
+    expect(await repository.cachedParcels(ownerId: dorj.id), isEmpty);
+    expect(await local.findHistory(parcel.id), hasLength(1));
   });
 
   test('бүртгүүлсэн ачааг устгана', () async {
