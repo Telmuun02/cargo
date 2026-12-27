@@ -1,0 +1,123 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && profile().role == 'admin';
+    }
+
+    function isOwner(parcel) {
+      return signedIn() && parcel.ownerId == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'role'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.phone.matches('^[6-9][0-9]{7}$')
+        && request.auth.token.email == request.resource.data.phone + '@cargo.app'
+        && request.resource.data.role == 'user';
+    }
+
+    match /parcels/{code} {
+      function historyPath(status) {
+        return /databases/$(database)/documents/parcels/$(code)/history/$(status);
+      }
+
+      function changedOnly(fields) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+      }
+
+      function validNewParcel(data) {
+        return data.keys().hasOnly(['trackCode', 'description', 'ownerId', 'ownerName',
+            'ownerPhone', 'createdAt', 'status', 'weightKg', 'price'])
+          && code.matches('^[A-Z0-9]{8,20}$')
+          && data.trackCode == code
+          && validDescription(data)
+          && data.ownerName == profile().name
+          && data.ownerPhone == profile().phone
+          && data.createdAt is int
+          && data.status == 'registered'
+          && data.weightKg == null
+          && data.price == null;
+      }
+
+      function validDescription(data) {
+        return data.description is string && data.description.size() > 0;
+      }
+
+      function priceOf(weight) {
+        let price = math.round(math.round(weight * 1000) * 3300 / 1000.0);
+        return price < 3000 ? 3000 : price;
+      }
+
+      function validWeighing() {
+        let data = request.resource.data;
+        return changedOnly(['weightKg', 'price'])
+          && resource.data.status == 'arrivedWarehouse'
+          && data.weightKg is number
+          && data.weightKg > 0
+          && data.weightKg <= 1000
+          && data.price == priceOf(data.weightKg);
+      }
+
+      function validStatusChange() {
+        let from = resource.data.status;
+        let to = request.resource.data.status;
+        let next = {
+          'registered': 'arrivedWarehouse',
+          'arrivedWarehouse': 'inTransit',
+          'inTransit': 'arrivedUb',
+          'arrivedUb': 'delivered'
+        };
+        return changedOnly(['status'])
+          && next.get(from, '') == to
+          && (to != 'inTransit' || resource.data.weightKg != null)
+          && existsAfter(historyPath(to));
+      }
+
+      allow get: if signedIn() && (resource == null || isOwner(resource.data) || isAdmin());
+      allow list: if isOwner(resource.data) || isAdmin();
+      allow create: if isOwner(request.resource.data)
+        && profile().role == 'user'
+        && validNewParcel(request.resource.data)
+        && existsAfter(historyPath('registered'));
+      allow update: if (isOwner(resource.data)
+          && resource.data.status == 'registered'
+          && changedOnly(['description'])
+          && validDescription(request.resource.data))
+        || (isAdmin() && (validWeighing() || validStatusChange()));
+      allow delete: if isOwner(resource.data)
+        && resource.data.status == 'registered'
+        && !existsAfter(historyPath('registered'));
+
+      match /history/{status} {
+        function parcelPath() {
+          return /databases/$(database)/documents/parcels/$(code);
+        }
+
+        allow read: if isAdmin() || isOwner(get(parcelPath()).data);
+        allow create: if request.resource.data.keys().hasOnly(['parcelId', 'status', 'changedAt'])
+          && request.resource.data.parcelId == code
+          && request.resource.data.status == status
+          && request.resource.data.changedAt is int
+          && getAfter(parcelPath()).data.status == status
+          && (isAdmin() || (status == 'registered' && isOwner(getAfter(parcelPath()).data)));
+        allow delete: if status == 'registered'
+          && isOwner(get(parcelPath()).data)
+          && !existsAfter(parcelPath());
+      }
+    }
+  }
+}
